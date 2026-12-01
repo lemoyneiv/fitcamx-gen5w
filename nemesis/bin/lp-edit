@@ -1,0 +1,38 @@
+#!/system/bin/sh
+# LivePatch exec tool for FITCAMX Gen5W (NEMESIS 1.17+):
+#   bin/lp-edit featurexml <in> <out>
+# Comments out "-/system/etc/permissions/android.hardware.wifi.xml" in featurexml.cfg
+# so stock Gen5W retains android.hardware.wifi client capability.
+# Exit 10 = already commented out or absent (LivePatch pass-through).
+kind="$1"
+in="$2"
+out="$3"
+[ -n "$in" ] && [ -n "$out" ] && [ -f "$in" ] || { echo "lp-edit: missing input/output"; exit 1; }
+CR=$(print -r -- $'\r')
+n=0
+: > "$out" || exit 1
+while IFS= read -r line || [ -n "$line" ]; do
+    m=${line%$CR}
+    t=$m
+    while :; do
+        case "$t" in
+            " "*|"	"*) t=${t#?} ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        case "$t" in
+            *" "|*"	") t=${t%?} ;;
+            *) break ;;
+        esac
+    done
+    case "$kind:$t" in
+        featurexml:-/system/etc/permissions/android.hardware.wifi.xml)
+            line="#$line"
+            n=$((n + 1)) ;;
+    esac
+    print -r -- "$line" >> "$out" || exit 1
+done < "$in"
+[ "$n" -gt 0 ] || { rm -f "$out"; exit 10; }
+[ -s "$out" ] || exit 1
+echo "lp-edit: $kind $in: $n line(s)"

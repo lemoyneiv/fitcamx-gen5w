@@ -35,7 +35,7 @@ JAVAC = _jdk.javac
 
 SDK_DIR = cloud_env.ensure_android_sdk()
 ANDROID_JAR = os.path.join(SDK_DIR, "platforms", "android-19", "android.jar")
-BT_DIR = os.path.join(SDK_DIR, "build-tools", "30.0.3")
+BT_DIR = cloud_env.resolve_build_tools_dir(SDK_DIR)
 DEXDUMP = os.path.join(BT_DIR, f"dexdump{exe_suffix}")
 ZIPALIGN = os.path.join(BT_DIR, f"zipalign{exe_suffix}")
 APKSIGNER_JAR = os.path.join(BT_DIR, "lib", "apksigner.jar")
@@ -471,13 +471,37 @@ def verify_operational_invariants():
                   "id=fitcamx.gen5w\n" in data and "version=1.1\n" in data)
             check("Adaptive NEMESIS package has type=application and no mandatory hmgapi dependency",
                   "type=application\n" in data and 'depends=""\n' in data and "media.codecs" not in data)
-            check("Adaptive NEMESIS package bundles bin/rearcam.jar, bin/service.sh, bin/open.sh, mod/package.zip & scripts",
-                  {"bin/rearcam.jar", "bin/service.sh", "bin/open.sh", "mod/id", "mod/package.zip",
-                   "scripts/preinstall.sh", "scripts/postinstall.sh", "scripts/preuninstall.sh"}.issubset(names))
-            check("Adaptive NEMESIS package declares [app.0] kind=sh (preserving /data/data/fitcamx.app on updates) and [service.0] mode=background",
+            check("Adaptive NEMESIS package bundles bin/rearcam.jar, bin/service.sh, bin/open.sh, bin/lp-edit, bin/favicon.png, mod/package.zip & scripts",
+                  {"bin/rearcam.jar", "bin/service.sh", "bin/open.sh", "bin/lp-edit", "bin/favicon.png",
+                   "mod/id", "mod/package.zip", "scripts/preinstall.sh", "scripts/postinstall.sh",
+                   "scripts/preuninstall.sh", "scripts/postuninstall.sh"}.issubset(names))
+            check("Adaptive NEMESIS package declares [app.0] kind=sh (preserving /data/data/fitcamx.app on updates), [service.0] mode=background, [patch.1] & [prop.1]",
                   "[app.0]\nkind=sh\npath=bin/open.sh" in data
                   and "package=" not in data
-                  and "[service.0]\nname=fitcamx-root\nkind=sh\npath=bin/service.sh\nuid=root\nmode=background" in data)
+                  and "[service.0]\nname=fitcamx-root\nkind=sh\npath=bin/service.sh\nuid=root\nmode=background" in data
+                  and "[patch.1]\ntarget=/system/onebin/*/featurexml.cfg\nengine=exec\ntool=bin/lp-edit" in data
+                  and "[prop.1]\nkey=persist.wifi.state\nvalue=3" in data)
+            mksh_bin = shutil.which("mksh")
+            if mksh_bin:
+                with tempfile.TemporaryDirectory(prefix="fitcam_lp_edit_") as lp_tmp:
+                    lp_script = os.path.join(lp_tmp, "lp-edit")
+                    with open(lp_script, "wb") as f:
+                        f.write(z.read("bin/lp-edit"))
+                    os.chmod(lp_script, 0o755)
+                    in_cfg = os.path.join(lp_tmp, "in.cfg")
+                    out_cfg = os.path.join(lp_tmp, "out.cfg")
+                    out_cfg2 = os.path.join(lp_tmp, "out2.cfg")
+                    with open(in_cfg, "w", encoding="utf-8") as f:
+                        f.write("-/system/etc/permissions/android.hardware.wifi.xml\n-/system/etc/permissions/com.hkmc.other.xml\n")
+                    r_lp1 = subprocess.run([mksh_bin, lp_script, "featurexml", in_cfg, out_cfg], capture_output=True, text=True)
+                    r_lp2 = subprocess.run([mksh_bin, lp_script, "featurexml", out_cfg, out_cfg2], capture_output=True, text=True)
+                    patched_txt = open(out_cfg, encoding="utf-8").read() if os.path.isfile(out_cfg) else ""
+                    check("LivePatch bin/lp-edit under mksh comments android.hardware.wifi.xml (exit 0) and passes through when already patched (exit 10)",
+                          r_lp1.returncode == 0
+                          and "#-/system/etc/permissions/android.hardware.wifi.xml\n" in patched_txt
+                          and "\n-/system/etc/permissions/com.hkmc.other.xml\n" in patched_txt
+                          and r_lp2.returncode == 10
+                          and not os.path.exists(out_cfg2))
             m_short = re.search(r'short-desc="([^"]+)"', data)
             check("NEMESIS package short-desc <= 64 chars", m_short is not None and len(m_short.group(1)) <= 64,
                   f"len={len(m_short.group(1)) if m_short else 0}")

@@ -14,16 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Standalone NEMESIS installer, updater, HMG-API migrator, and uninstaller for FITCAMX Gen5W.
  *
  * Runs via /system/bin/app_process out of bin/rearcam.jar when HMG-API is NOT present on the
  * head unit, avoiding missing Linux CLI tools on stock Gen5W (no unzip, sed, awk, cut, tr)
- * and preserving byte-identical /system backups in /data/nemesis/backup/fitcamx.gen5w/.
+ * and supporting both NEMESIS 1.17+ LivePatch (zero /system writes) and NEMESIS 1.16.x backups.
  */
 public final class StandaloneInstaller {
     public static final String BACKUP_PKG_NAME = "fitcamx.gen5w";
+    public static final String WIFI_PERM_HELPER_ID = "fitcamx.wifi-perm";
     public static final String APP_PACKAGE = "fitcamx.app";
     public static final String WIFI_XML_REL = "/system/etc/permissions/android.hardware.wifi.xml";
     public static final String WIFI_XML_CONTENT =
@@ -66,6 +68,56 @@ public final class StandaloneInstaller {
 
         public File backupDir() {
             return sysFile("/data/nemesis/backup/" + BACKUP_PKG_NAME);
+        }
+
+        public boolean isLivePatchActive() {
+            if (sysFile("/data/nemesis/livepatch").isDirectory()) {
+                return true;
+            }
+            if (hostTest) {
+                return false;
+            }
+            File nem = new File("/system/xbin/nemesis");
+            if (nem.canExecute()) {
+                CmdResult r = execCmd("/system/xbin/nemesis", "livepatch", "status");
+                return r.code == 0;
+            }
+            return false;
+        }
+
+        public void queueLivePatchZip(File zipFile) throws IOException {
+            if (hostTest) {
+                recordHostAction("queue-add " + zipFile.getName());
+                File dest = sysFile("/data/nemesis/apps/" + WIFI_PERM_HELPER_ID);
+                dest.mkdirs();
+                ZipFile zf = new ZipFile(zipFile);
+                try {
+                    extractRequiredEntry(zf, "NEMESIS.data", new File(dest, "NEMESIS.data"), false);
+                    extractRequiredEntry(zf, "files/android.hardware.wifi.xml",
+                            new File(dest, "files/android.hardware.wifi.xml"), false);
+                } finally {
+                    zf.close();
+                }
+                zipFile.delete();
+                return;
+            }
+            CmdResult r = execCmd("/system/xbin/nemesis", "queue", "add", "--move", zipFile.getAbsolutePath());
+            if (r.code != 0) {
+                zipFile.delete();
+                throw new IOException("nemesis queue add failed: " + r.output.trim());
+            }
+        }
+
+        public void queueUninstallPackage(String pkgId) {
+            if (hostTest) {
+                recordHostAction("queue-uninstall " + pkgId);
+                deleteRecursively(sysFile("/data/nemesis/apps/" + pkgId));
+                return;
+            }
+            File nem = new File("/system/xbin/nemesis");
+            if (nem.canExecute()) {
+                execCmd("/system/xbin/nemesis", "queue", "uninstall", pkgId);
+            }
         }
 
         public void recordHostAction(String action) {
@@ -314,12 +366,88 @@ public final class StandaloneInstaller {
     }
 
     /**
-     * Enables Gen5W Wi-Fi client mode with non-destructive backups in /data/nemesis/backup/fitcamx.gen5w/.
-     * Returns true if /system was modified and a head-unit restart is recommended.
+     * Checks whether any installed NEMESIS LivePatch package (such as wireless.projection or
+     * fitcamx.wifi-perm) already declares /system/etc/permissions/android.hardware.wifi.xml.
+     */
+    public static boolean hasLivePatchWifiXmlOwner(Env env) {
+        String[] roots = new String[] {
+            "/data/nemesis/livepatch/pkg",
+            "/data/nemesis/apps"
+        };
+        for (int r = 0; r < roots.length; r++) {
+            File dir = env.sysFile(roots[r]);
+            File[] pkgs = dir.listFiles();
+            if (pkgs == null) continue;
+            for (int i = 0; i < pkgs.length; i++) {
+                File p = pkgs[i];
+                if (!p.isDirectory() || BACKUP_PKG_NAME.equals(p.getName())) continue;
+                File entries = new File(p, "entries");
+                File meta = new File(p, "NEMESIS.data");
+                File target = entries.isFile() ? entries : (meta.isFile() ? meta : null);
+                if (target == null) continue;
+                try {
+                    if (readUtf8(target).contains(WIFI_XML_REL)) {
+                        return true;
+                    }
+                } catch (IOException ignored) {}
+            }
+        }
+        return false;
+    }
+
+    private static void buildAndQueueWifiPermLivePatchZip(Env env) throws IOException {
+        File tmpDir = env.sysFile("/data/local/tmp");
+        tmpDir.mkdirs();
+        makeWorldTraversable(tmpDir);
+        File helperZip = new File(tmpDir, "fitcamx-wifi-perm.zip");
+        String meta = "[nemesis]\n"
+                + "version=1.1\n"
+                + "id=" + WIFI_PERM_HELPER_ID + "\n"
+                + "name=FITCAMX Wi-Fi Client Feature\n"
+                + "type=service\n"
+                + "package-version=1.0.0\n"
+                + "short-desc=\"Adds android.hardware.wifi.xml via LivePatch\"\n"
+                + "depends=!wireless.projection\n\n"
+                + "[file.1]\n"
+                + "target=" + WIFI_XML_REL + "\n"
+                + "source=files/android.hardware.wifi.xml\n";
+        ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(helperZip));
+        try {
+            ZipEntry eMeta = new ZipEntry("NEMESIS.data");
+            zos.putNextEntry(eMeta);
+            zos.write(meta.getBytes("UTF-8"));
+            zos.closeEntry();
+
+            ZipEntry eXml = new ZipEntry("files/android.hardware.wifi.xml");
+            zos.putNextEntry(eXml);
+            zos.write(WIFI_XML_CONTENT.getBytes("UTF-8"));
+            zos.closeEntry();
+        } finally {
+            zos.close();
+        }
+        makeWorldReadable644(helperZip);
+        env.queueLivePatchZip(helperZip);
+    }
+
+    /**
+     * Enables Gen5W Wi-Fi client mode:
+     *  - On NEMESIS 1.17+ (LivePatch active): [patch.1] and [prop.1] in NEMESIS.data already own
+     *    featurexml.cfg and persist.wifi.state=3 with zero /system writes; if neither stock nor
+     *    wireless.projection provides android.hardware.wifi.xml, queues fitcamx.wifi-perm via LivePatch.
+     *  - On NEMESIS 1.16.x (no LivePatch): writes /system with non-destructive backups in
+     *    /data/nemesis/backup/fitcamx.gen5w/.
      */
     public static boolean applyWifiClientConfig(Env env) throws IOException {
-        File backupDir = env.backupDir();
         File wifiXml = env.sysFile(WIFI_XML_REL);
+        if (env.isLivePatchActive()) {
+            if (!wifiXml.isFile() && !hasLivePatchWifiXmlOwner(env)) {
+                buildAndQueueWifiPermLivePatchZip(env);
+                return true;
+            }
+            return false;
+        }
+
+        File backupDir = env.backupDir();
         File bakAbsent = new File(backupDir, "perm.android.hardware.wifi.xml.absent");
         File bakMarker = new File(backupDir, "perm.android.hardware.wifi.xml");
 
@@ -381,10 +509,22 @@ public final class StandaloneInstaller {
     }
 
     /**
-     * Restores only the files and properties backed up in /data/nemesis/backup/fitcamx.gen5w/,
-     * leaving pre-existing Tilepad / user configurations untouched.
+     * Restores only the files and properties backed up in /data/nemesis/backup/fitcamx.gen5w/
+     * (or removes the optional fitcamx.wifi-perm LivePatch companion on NEMESIS 1.17+),
+     * leaving pre-existing Tilepad / wireless.projection configurations untouched.
      */
     public static void restoreWifiClientConfig(Env env) throws IOException {
+        if (env.isLivePatchActive()) {
+            if (env.sysFile("/data/nemesis/apps/" + WIFI_PERM_HELPER_ID).isDirectory()) {
+                env.queueUninstallPackage(WIFI_PERM_HELPER_ID);
+            }
+            File staleBackup = env.backupDir();
+            if (staleBackup.isDirectory()) {
+                deleteRecursively(staleBackup);
+            }
+            return;
+        }
+
         File backupDir = env.backupDir();
         if (!backupDir.isDirectory()) {
             return;

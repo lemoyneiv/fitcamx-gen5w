@@ -1551,6 +1551,49 @@ public class FitcamUnitTests {
                   && tileWifiXml.isFile()
                   && commentedCfg.equals(new String(Files.readAllBytes(tileCfg.toPath()), StandardCharsets.UTF_8))
                   && "3".equals(envTile.getprop("persist.wifi.state")));
+
+            // 4c. NEMESIS 1.17+ LivePatch unit WITH wireless.projection (zero remount rw, zero helper queued, zero /system writes)
+            File lpWithWpRoot = new File(tempRoot, "unit_lp_wp");
+            StandaloneInstaller.Env envLpWp = new StandaloneInstaller.Env(lpWithWpRoot.getAbsolutePath(), true);
+            envLpWp.sysFile("/data/nemesis/livepatch").mkdirs();
+            File wpEntries = envLpWp.sysFile("/data/nemesis/livepatch/pkg/wireless.projection/entries");
+            wpEntries.getParentFile().mkdirs();
+            Files.write(wpEntries.toPath(),
+                    ("[file.4]\ntarget=" + StandaloneInstaller.WIFI_XML_REL + "\n").getBytes(StandardCharsets.UTF_8));
+            envLpWp.setprop("sys.boot_completed", "1");
+            File lpWpPkgDir = envLpWp.sysFile("/data/nemesis/apps/fitcamx.gen5w");
+            lpWpPkgDir.mkdirs();
+            boolean lpWpRestart = StandaloneInstaller.installStandalone(envLpWp, lpWpPkgDir, modZip);
+            File lpWpActions = envLpWp.sysFile("/standalone-actions.log");
+            String lpWpLog = lpWpActions.isFile()
+                    ? new String(Files.readAllBytes(lpWpActions.toPath()), StandardCharsets.UTF_8)
+                    : "";
+            StandaloneInstaller.uninstallStandalone(envLpWp, lpWpPkgDir, false);
+            check("StandaloneInstaller on NEMESIS 1.17+ with wireless.projection never remounts /system and queues no duplicate [file.N]",
+                  !lpWpRestart
+                  && !lpWpLog.contains("remount")
+                  && !lpWpLog.contains("queue-add")
+                  && !envLpWp.sysFile("/data/nemesis/apps/" + StandaloneInstaller.WIFI_PERM_HELPER_ID).exists());
+
+            // 4d. NEMESIS 1.17+ LivePatch unit WITHOUT wireless.projection (queues fitcamx.wifi-perm via LivePatch, zero remount rw)
+            File lpSoloRoot = new File(tempRoot, "unit_lp_solo");
+            StandaloneInstaller.Env envLpSolo = new StandaloneInstaller.Env(lpSoloRoot.getAbsolutePath(), true);
+            envLpSolo.sysFile("/data/nemesis/livepatch").mkdirs();
+            envLpSolo.sysFile("/system/etc/permissions").mkdirs();
+            envLpSolo.setprop("sys.boot_completed", "1");
+            File lpSoloPkgDir = envLpSolo.sysFile("/data/nemesis/apps/fitcamx.gen5w");
+            lpSoloPkgDir.mkdirs();
+            boolean lpSoloRestart = StandaloneInstaller.installStandalone(envLpSolo, lpSoloPkgDir, modZip);
+            boolean helperStaged = envLpSolo.sysFile("/data/nemesis/apps/" + StandaloneInstaller.WIFI_PERM_HELPER_ID + "/NEMESIS.data").isFile();
+            StandaloneInstaller.uninstallStandalone(envLpSolo, lpSoloPkgDir, false);
+            String lpSoloLog = new String(Files.readAllBytes(envLpSolo.sysFile("/standalone-actions.log").toPath()), StandardCharsets.UTF_8);
+            check("StandaloneInstaller on NEMESIS 1.17+ without wireless.projection queues fitcamx.wifi-perm LivePatch companion and removes it on uninstall",
+                  lpSoloRestart
+                  && helperStaged
+                  && !lpSoloLog.contains("remount")
+                  && lpSoloLog.contains("queue-add fitcamx-wifi-perm.zip")
+                  && lpSoloLog.contains("queue-uninstall " + StandaloneInstaller.WIFI_PERM_HELPER_ID)
+                  && !envLpSolo.sysFile("/data/nemesis/apps/" + StandaloneInstaller.WIFI_PERM_HELPER_ID).exists());
         } finally {
             deleteTree(tempRoot);
         }

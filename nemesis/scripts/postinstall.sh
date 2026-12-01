@@ -89,9 +89,6 @@ if ! r=$(run_java "$PWD/bin/rearcam.jar" fitcamx.rearcam.StandaloneInstaller ins
 fi
 echo "$r"
 echo standalone > "$PWD/mode"
-if [ -z "$ROOT" ] && [ -x "$PWD/bin/service.sh" ]; then
-    "$PWD/bin/service.sh" </dev/null >/dev/null 2>&1 &
-fi
 case $r in
     *"restart the head unit"*)
         say "standalone install complete: restart the head unit to finish enabling Wi-Fi"

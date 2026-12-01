@@ -1,5 +1,6 @@
 [nemesis]
 version=1.1
+favicon=bin/favicon.png
 id=@PACKAGE_ID@
 name=@NAME@
 type=application
@@ -12,6 +13,7 @@ depends=""
 preinstall=scripts/preinstall.sh
 postinstall=scripts/postinstall.sh
 preuninstall=scripts/preuninstall.sh
+postuninstall=scripts/postuninstall.sh
 
 [app.0]
 kind=sh
@@ -24,3 +26,14 @@ kind=sh
 path=bin/service.sh
 uid=root
 mode=background
+
+[patch.1]
+target=/system/onebin/*/featurexml.cfg
+engine=exec
+tool=bin/lp-edit
+args=featurexml
+optional=1
+
+[prop.1]
+key=persist.wifi.state
+value=3

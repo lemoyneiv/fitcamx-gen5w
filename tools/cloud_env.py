@@ -19,7 +19,7 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # Production release identity from v0.7.0 (preserves in-place head-unit upgrades)
 EXPECTED_RELEASE_UUID = "7abe7eda-b784-851a-bb6e-91cb0294bdf1"
 EXPECTED_APK_CERT_SHA256 = "eb79685de0c2b5ad8bc28fc490c01b2a1cd00672fb515b6c615085df091d2269"
-HMGAPI_REPO_URL = "https://github.com/VysseCodes/HMG-API.git"
+HMGAPI_REPO_URL = "https://github.com/Open-HMG/HMG-API.git"
 
 
 @dataclass
@@ -179,8 +179,7 @@ def ensure_android_sdk() -> str:
 
     for cand in candidates:
         jar = os.path.join(cand, "platforms", "android-19", "android.jar")
-        aapt = os.path.join(cand, "build-tools", "30.0.3", f"aapt{exe_suffix}")
-        if os.path.isfile(jar) and os.path.isfile(aapt):
+        if os.path.isfile(jar) and resolve_build_tools_dir(cand, allow_missing=True):
             return cand
 
     target_sdk = os.path.abspath(env_sdk) if env_sdk else os.path.expanduser("~/tools/android-sdk")
@@ -191,12 +190,39 @@ def ensure_android_sdk() -> str:
     return setup_android_sdk.ensure_sdk(sdk_dir=target_sdk, cache_dir=get_cache_dir())
 
 
+def resolve_build_tools_dir(sdk_dir: str, allow_missing: bool = False) -> str:
+    """Return the highest installed Android build-tools directory containing aapt, d8.jar, and apksigner.jar."""
+    is_win = sys.platform.startswith("win")
+    exe_suffix = ".exe" if is_win else ""
+    bt_root = os.path.join(sdk_dir, "build-tools")
+    if os.path.isdir(bt_root):
+        versions = []
+        for entry in os.listdir(bt_root):
+            p = os.path.join(bt_root, entry)
+            if (
+                os.path.isdir(p)
+                and os.path.isfile(os.path.join(p, f"aapt{exe_suffix}"))
+                and os.path.isfile(os.path.join(p, "lib", "d8.jar"))
+                and os.path.isfile(os.path.join(p, "lib", "apksigner.jar"))
+            ):
+                try:
+                    ver_key = tuple(int(x) for x in entry.split("."))
+                except ValueError:
+                    ver_key = (0,)
+                versions.append((ver_key, p))
+        if versions:
+            versions.sort(key=lambda t: t[0], reverse=True)
+            return versions[0][1]
+    return "" if allow_missing else os.path.join(sdk_dir, "build-tools", "30.0.3")
+
+
 def ensure_hmgapi() -> str:
-    """Resolve or auto-provision VysseCodes/HMG-API checkout for NEMESIS packaging & script checks."""
+    """Resolve or auto-provision Open-HMG/HMG-API checkout for NEMESIS packaging & script checks."""
     candidates = []
     if os.environ.get("FITCAMX_HMGAPI_DIR"):
         candidates.append(os.path.abspath(os.environ["FITCAMX_HMGAPI_DIR"]))
     candidates.extend([
+        os.path.abspath(os.path.join(BASE_DIR, "..", "HMG-API")),
         os.path.abspath(os.path.join(BASE_DIR, "third_party", "HMG-API")),
         os.path.abspath(os.path.join(BASE_DIR, "..", "third_party", "HMG-API")),
         os.path.abspath(os.path.join(BASE_DIR, "..", "..", "HMG-API")),

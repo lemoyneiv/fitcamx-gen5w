@@ -76,3 +76,4 @@
 -dontwarn android.view.Display**
 -dontwarn androidx.**
 -dontwarn android.support.**
+-dontwarn org.videolan.R**

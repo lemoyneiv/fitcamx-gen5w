@@ -54,7 +54,7 @@ def main() -> None:
 
     SDK_DIR = cloud_env.ensure_android_sdk()
     ANDROID_JAR = os.path.join(SDK_DIR, "platforms", "android-19", "android.jar")
-    BT_DIR = os.path.join(SDK_DIR, "build-tools", "30.0.3")
+    BT_DIR = cloud_env.resolve_build_tools_dir(SDK_DIR)
 
     AAPT = os.path.join(BT_DIR, f"aapt{exe_suffix}")
     ZIPALIGN = os.path.join(BT_DIR, f"zipalign{exe_suffix}")

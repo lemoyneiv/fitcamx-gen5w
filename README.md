@@ -4,7 +4,7 @@
 ![Architecture](https://img.shields.io/badge/Architecture-armeabi--v7a-orange.svg)
 ![Engine](https://img.shields.io/badge/Video%20Engine-LibVLC%203.3.4-red.svg)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-green.svg)](LICENSE)
-[![Latest Release](https://img.shields.io/badge/Release-v1.1.2-brightgreen.svg)](https://github.com/lemoyneiv/fitcamx-gen5w/releases)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.3-brightgreen.svg)](https://github.com/lemoyneiv/fitcamx-gen5w/releases)
 
 A native widescreen dashcam viewer and controller for Hyundai, Kia, and Genesis **Gen5W** navigation head units (10.25" and 12.3" displays). Stream live video from **FITCAMX** integrated Wi-Fi dashcams, view your vehicle's OEM analog backup camera, review SD card & USB dashcam clips, and export footage directly to a USB flash drive — with zero external codec packs required and full support for **both HMG-API and standalone NEMESIS** setups.
 
@@ -58,10 +58,10 @@ A native widescreen dashcam viewer and controller for Hyundai, Kia, and Genesis 
 ## Installation
 
 ### Prerequisites
-- A Gen5W head unit rooted with **[HMG-API](https://github.com/VysseCodes/HMG-API)** (`v1.0.0+`) **or** **NEMESIS Manager** (*HMG-API is optional — standalone NEMESIS with Tilepad or any 3rd-party launcher is fully supported*).
+- A Gen5W head unit rooted with **[HMG-API](https://github.com/Open-HMG/HMG-API)** (`v1.0.0+`) **or** **NEMESIS Manager** (`1.16.x` or `1.17.2+` — *HMG-API is optional; standalone NEMESIS with Tilepad or any 3rd-party launcher is fully supported*).
 
 ### Universal USB Installer (Single Download for Both HMG-API & NEMESIS)
-1. Download [**`fitcamx-gen5w-v1.1.2-usb.zip`**](https://github.com/lemoyneiv/fitcamx-gen5w/releases/download/v1.1.2/fitcamx-gen5w-v1.1.2-usb.zip) from the [Releases page](https://github.com/lemoyneiv/fitcamx-gen5w/releases/latest).
+1. Download [**`fitcamx-gen5w-v1.1.3-usb.zip`**](https://github.com/lemoyneiv/fitcamx-gen5w/releases/download/v1.1.3/fitcamx-gen5w-v1.1.3-usb.zip) from the [Releases page](https://github.com/lemoyneiv/fitcamx-gen5w/releases/latest).
 2. Extract the archive to the **root (top level)** of a FAT32- or exFAT-formatted USB flash drive so `HMGAPI/`, `packages/`, and `NEMESIS.data` sit at the root of the drive.
 3. Insert the USB drive into the vehicle's multimedia USB port and install using whichever manager is on your head unit:
 
@@ -70,10 +70,10 @@ A native widescreen dashcam viewer and controller for Hyundai, Kia, and Genesis 
 - Adds the native **FITCAMX** tile directly to the stock Gen5W home screen.
 
 #### Option B: Install via NEMESIS Manager (Works With *or* Without HMG-API)
-- Open **NEMESIS Manager** and approve the USB installation prompt (or install [**`fitcamx-gen5w-v1.1.2-nemesis-package.zip`**](https://github.com/lemoyneiv/fitcamx-gen5w/releases/download/v1.1.2/fitcamx-gen5w-v1.1.2-nemesis-package.zip) directly).
+- Open **NEMESIS Manager** and approve the USB installation prompt (or install [**`fitcamx-gen5w-v1.1.3-nemesis-package.zip`**](https://github.com/lemoyneiv/fitcamx-gen5w/releases/download/v1.1.3/fitcamx-gen5w-v1.1.3-nemesis-package.zip) directly).
 - The adaptive installer automatically detects your environment:
   - **HMG-API installed:** Registers the mod in HMG-API with the stock Gen5W home-screen launcher tile.
-  - **No HMG-API installed (Standalone NEMESIS):** Automatically enables Gen5W Wi-Fi client mode with safe `/system` backups (preserving pre-existing Tilepad Wi-Fi settings), installs **FITCAMX** for **Tilepad** / 3rd-party launchers, and runs a zero-wear root service broker so OEM Car Backup Camera live view, `gen5-RearDashcam` coexistence, USB screenshots, and **Exit & Bounce Connections** work with full feature parity. Restart the head unit once if prompted to finish enabling Wi-Fi.
+  - **No HMG-API installed (Standalone NEMESIS `1.16.x` & `1.17.2+`):** Uses native **LivePatch** rules on **NEMESIS `1.17+`** (zero `/system` writes, chaining cleanly alongside `wireless.projection`) or safe `/system` backups on **NEMESIS `1.16.x`**, installs **FITCAMX** for **Tilepad** / 3rd-party launchers, and runs a zero-wear root service broker so OEM Car Backup Camera live view, `gen5-RearDashcam` coexistence, USB screenshots, and **Exit & Bounce Connections** work with full feature parity. Restart the head unit once if prompted to finish enabling Wi-Fi.
 
 ---
 

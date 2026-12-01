@@ -124,6 +124,8 @@ def build_adaptive_packages(signed_hmgapi_zip: str, mod: dict, mod_dir: str, dis
 
     open_sh_path = os.path.join(mod_dir, "open.sh")
     service_sh_path = os.path.join(NEMESIS_TPL_DIR, "bin", "service.sh")
+    lp_edit_path = os.path.join(NEMESIS_TPL_DIR, "bin", "lp-edit")
+    favicon_path = os.path.join(mod_dir, "icons", "tile.png")
     rearcam_jar_path = os.path.join(mod_dir, "svc", "rearcam.jar")
     if not os.path.isfile(rearcam_jar_path):
         sys.exit(f"Missing required {rearcam_jar_path} for adaptive NEMESIS package")
@@ -135,6 +137,8 @@ def build_adaptive_packages(signed_hmgapi_zip: str, mod: dict, mod_dir: str, dis
     nemesis_pkg_path = os.path.join(dist, f"{mid}-v{ver}-nemesis-package.zip")
     pkg_entries = [
         ("NEMESIS.data", fill_tpl("NEMESIS.data.in"), False, False),
+        ("bin/favicon.png", open(favicon_path, "rb").read(), False, True),
+        ("bin/lp-edit", _read_lf_bytes(lp_edit_path), True, False),
         ("bin/open.sh", _read_lf_bytes(open_sh_path), True, False),
         ("bin/rearcam.jar", rearcam_bytes, False, True),
         ("bin/service.sh", _read_lf_bytes(service_sh_path), True, False),
