@@ -1,0 +1,112 @@
+name: Generate Key Handover
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  handover:
+    name: Sign HMG-API key-handover.json (7abe7eda -> 5aa22839)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Generate and verify key-handover.json
+        env:
+          OLD_AUTHOR_KEY: ${{ secrets.FITCAMX_AUTHOR_KEY }}
+          OLD_AUTHOR_PUB: ${{ secrets.FITCAMX_AUTHOR_PUB }}
+        run: |
+          cat > /tmp/MakeHandover.java <<'JAVA'
+          import java.nio.charset.StandardCharsets;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import java.security.KeyFactory;
+          import java.security.MessageDigest;
+          import java.security.PrivateKey;
+          import java.security.PublicKey;
+          import java.security.Signature;
+          import java.security.spec.PKCS8EncodedKeySpec;
+          import java.security.spec.X509EncodedKeySpec;
+          import java.util.Base64;
+
+          public class MakeHandover {
+              static String uuid(byte[] pubDer) throws Exception {
+                  byte[] h = MessageDigest.getInstance("SHA-256").digest(pubDer);
+                  h[6] = (byte) ((h[6] & 0x0f) | 0x80);
+                  h[8] = (byte) ((h[8] & 0x3f) | 0x80);
+                  StringBuilder sb = new StringBuilder(36);
+                  for (int i = 0; i < 16; i++) {
+                      if (i == 4 || i == 6 || i == 8 || i == 10) sb.append('-');
+                      sb.append(String.format("%02x", h[i] & 0xff));
+                  }
+                  return sb.toString();
+              }
+
+              public static void main(String[] args) throws Exception {
+                  String modId = "fitcamx-gen5w";
+                  String expectedFrom = "7abe7eda-b784-851a-bb6e-91cb0294bdf1";
+                  String toUuid = "5aa22839-7070-8177-9660-14941b7463c5";
+
+                  String privB64 = System.getenv("OLD_AUTHOR_KEY").replaceAll("\\s+", "");
+                  String pubB64 = System.getenv("OLD_AUTHOR_PUB").replaceAll("\\s+", "");
+                  byte[] privDer = Base64.getDecoder().decode(privB64);
+                  byte[] pubDer = Base64.getDecoder().decode(pubB64);
+
+                  String fromUuid = uuid(pubDer);
+                  if (!expectedFrom.equals(fromUuid)) {
+                      throw new IllegalStateException("Unexpected old UUID: " + fromUuid);
+                  }
+
+                  KeyFactory kf = KeyFactory.getInstance("EC");
+                  PrivateKey priv = kf.generatePrivate(new PKCS8EncodedKeySpec(privDer));
+                  PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(pubDer));
+
+                  String msg = "HMG-API key handover\nid " + modId + "\nfrom " + fromUuid + "\nto " + toUuid + "\n";
+                  byte[] msgBytes = msg.getBytes(StandardCharsets.UTF_8);
+
+                  Signature signer = Signature.getInstance("SHA256withECDSA");
+                  signer.initSign(priv);
+                  signer.update(msgBytes);
+                  byte[] sig = signer.sign();
+
+                  Signature verifier = Signature.getInstance("SHA256withECDSA");
+                  verifier.initVerify(pub);
+                  verifier.update(msgBytes);
+                  if (!verifier.verify(sig)) {
+                      throw new IllegalStateException("Self-verification of handover signature failed");
+                  }
+
+                  String pubCanon = Base64.getEncoder().encodeToString(pubDer);
+                  String sigB64 = Base64.getEncoder().encodeToString(sig);
+                  String json = "{\n"
+                          + "  \"format\": 1,\n"
+                          + "  \"steps\": [\n"
+                          + "    {\n"
+                          + "      \"id\": \"" + modId + "\",\n"
+                          + "      \"from\": \"" + fromUuid + "\",\n"
+                          + "      \"from_key\": \"" + pubCanon + "\",\n"
+                          + "      \"to\": \"" + toUuid + "\",\n"
+                          + "      \"signature\": \"" + sigB64 + "\"\n"
+                          + "    }\n"
+                          + "  ]\n"
+                          + "}\n";
+                  Files.writeString(Path.of("key-handover.json"), json, StandardCharsets.UTF_8);
+                  System.out.println("Verified handover generated: " + modId + " " + fromUuid + " -> " + toUuid);
+              }
+          }
+          JAVA
+          java /tmp/MakeHandover.java
+
+      - name: Upload key-handover.json artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitcamx-key-handover
+          path: key-handover.json
+          if-no-files-found: error
+          retention-days: 1
