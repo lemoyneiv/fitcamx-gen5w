@@ -62,7 +62,7 @@ jobs:
                   f.write(pub_pem)
               with open(sigf, "wb") as f:
                   f.write(sig)
-              subprocess.check_call(["openssl", "dgst", "-sha256", "-verify", ppem, "-signature", sigf], input=msg)
+              subprocess.run(["openssl", "dgst", "-sha256", "-verify", ppem, "-signature", sigf], input=msg, check=True)
 
           doc = {
               "format": 1,
