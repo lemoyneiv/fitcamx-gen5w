@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "steps": [
+    {
+      "id": "fitcamx-gen5w",
+      "from": "7abe7eda-b784-851a-bb6e-91cb0294bdf1",
+      "from_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+kNI9nFCWcjLtRqfVDjZVqL3EAm9UXsItqrmsF06uCh8Yf113MOdgSA1DCkRpJiWWCKRg0ducNMH+o8BRSGAqA==",
+      "to": "5aa22839-7070-8177-9660-14941b7463c5",
+      "signature": "MEUCIEqE0CjQmkwpMlpVxIrIpmdKHSzm0TrZifyq5NHJMDf9AiEAkw00hQP946frbWjv4Ysv7ydF7GA1Ks3MnAeFcD2r3RY="
+    }
+  ]
+}

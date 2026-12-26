@@ -271,15 +271,15 @@ python3 tests/run_tests.py
    - Builds `svc/rearcam.jar` via `D8 --min-api 19` and shrinks app bytecode with `R8 --min-api 19` (`tools/proguard-rules.pro`) into Dalvik `classes.dex` (`dex 035`), stripping post-KitKat classes (`AudioDeviceCallback`, `androidx.lifecycle.Observer`, unused UI widgets).
 3. **Deflated Native Packaging & KitKat v1 Signing:**
    - Injects `classes.dex` and `armeabi-v7a` native libraries (`libvlc.so`, `libvlcjni.so`, `libfitcamx_netfix.so`, `libc++_shared.so`) into `unsigned.apk` with `ZIP_DEFLATED`, then runs `zipalign -f 4`.
-   - Resolves signing keys in priority order: CI Secrets (`FITCAMX_KEYSTORE_BASE64` + `FITCAMX_AUTHOR_KEY`) → persistent cloud keys (`~/.gemini/fitcamx-gen5w/keys/`) → local `../build/keys/` → automatic ephemeral dev keys (`~/.cache/fitcamx-dev-keys`, unless `--require-release-keys` is set).
+   - Resolves signing keys in priority order: CI Secrets (`FITCAMX_KEYSTORE_BASE64` + `FITCAMX_AUTHOR_KEY`) → persistent cloud keys (`~/.gemini/fitcamx-gen5w/keys/`) → shared `~/.hmgapi/` → local `../build/keys/` → automatic ephemeral dev keys (`~/.cache/fitcamx-dev-keys`, unless `--require-release-keys` is set).
    - Signs `Fitcamx.apk` with `apksigner` strictly using Android v1 JAR signature (`--v1-signing-enabled true --v2-signing-enabled false --v3-signing-enabled false`).
 4. **Universal USB, HMG-API & Adaptive NEMESIS Packaging (`dist/`, untracked in git):**
-   - Stages `mod/` and `nemesis/`, invokes `sign.py` with ECDSA SHA256 author keys, and outputs all 3 release archives in `dist/`:
+   - Stages `mod/` (including `key-handover.json` from `7abe7eda-…` → `5aa22839-…`) and `nemesis/`, invokes `sign.py` with ECDSA SHA256 author keys, and outputs all 3 release archives in `dist/`:
      - `fitcamx-gen5w-vX.Y.Z-usb.zip` — **Single universal USB archive** containing both `HMGAPI/updates/fitcamx-gen5w-vX.Y.Z.zip` and `NEMESIS.data` + `packages/fitcamx.gen5w.zip` + `README.txt`.
      - `fitcamx-gen5w-vX.Y.Z.hmgapi.zip` — Standalone signed HMG-API mod package.
      - `fitcamx-gen5w-vX.Y.Z-nemesis-package.zip` — Standalone adaptive NEMESIS package (`fitcamx.gen5w`).
 5. **Cloud Key Management, Google Drive Export & GitHub Actions:**
-   - Check or import production keys (`uuid: 7abe7eda-b784-851a-bb6e-91cb0294bdf1`):
+   - Check or import production keys (`uuid: 5aa22839-7070-8177-9660-14941b7463c5`, handed over from `7abe7eda-b784-851a-bb6e-91cb0294bdf1`):
      ```bash
      python3 tools/manage_keys.py status
      python3 tools/manage_keys.py import --sync-github-secrets

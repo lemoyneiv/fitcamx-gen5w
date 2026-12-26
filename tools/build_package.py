@@ -233,6 +233,8 @@ def main() -> None:
     os.makedirs(os.path.join(mod_stage, "svc"), exist_ok=True)
 
     shutil.copy2(os.path.join(BASE_DIR, "mod", "mod.json"), mod_stage)
+    if os.path.isfile(os.path.join(BASE_DIR, "mod", "key-handover.json")):
+        shutil.copy2(os.path.join(BASE_DIR, "mod", "key-handover.json"), mod_stage)
     if os.path.isfile(os.path.join(BASE_DIR, "mod", "open.sh")):
         shutil.copy2(os.path.join(BASE_DIR, "mod", "open.sh"), mod_stage)
     features_dir = os.path.join(BASE_DIR, "mod", ".features")

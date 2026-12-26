@@ -16,8 +16,9 @@ from dataclasses import dataclass
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-# Production release identity from v0.7.0 (preserves in-place head-unit upgrades)
-EXPECTED_RELEASE_UUID = "7abe7eda-b784-851a-bb6e-91cb0294bdf1"
+# Production release identity: unified lemoyneiv author key (handed over from 7abe7eda via mod/key-handover.json)
+# and original v0.7.0 APK signing cert (preserves in-place head-unit upgrades)
+EXPECTED_RELEASE_UUID = "5aa22839-7070-8177-9660-14941b7463c5"
 EXPECTED_APK_CERT_SHA256 = "eb79685de0c2b5ad8bc28fc490c01b2a1cd00672fb515b6c615085df091d2269"
 HMGAPI_REPO_URL = "https://github.com/Open-HMG/HMG-API.git"
 
@@ -493,11 +494,13 @@ def resolve_signing_keys(keytool: str, require_release: bool = False) -> Signing
             matches_release_identity=matches,
         )
 
-    # 2. Explicit FITCAMX_KEYS_DIR, persistent cloud keys (~/.gemini/fitcamx-gen5w/keys), or ../build/keys
+    # 2. Explicit FITCAMX_KEYS_DIR, persistent cloud keys (~/.gemini/fitcamx-gen5w/keys), shared ~/.hmgapi, or ../build/keys
     search_dirs = []
     if os.environ.get("FITCAMX_KEYS_DIR"):
         search_dirs.append((os.path.abspath(os.environ["FITCAMX_KEYS_DIR"]), "FITCAMX_KEYS_DIR"))
     search_dirs.append((get_persistent_keys_dir(), f"persistent cloud storage ({get_persistent_keys_dir()})"))
+    hmgapi_dir = os.path.expanduser("~/.hmgapi")
+    search_dirs.append((hmgapi_dir, f"shared ~/.hmgapi ({hmgapi_dir})"))
     search_dirs.append((os.path.abspath(os.path.join(BASE_DIR, "..", "build", "keys")), "local ../build/keys"))
 
     for kdir, label in search_dirs:
